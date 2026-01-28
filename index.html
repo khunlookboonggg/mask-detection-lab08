@@ -1,0 +1,304 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Mask Detection Professional - LAB08</title>
+    
+    <!-- โหลด TensorFlow.js และ Teachable Machine Image Library -->
+    <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@latest/dist/tf.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@teachablemachine/image@latest/dist/teachablemachine-image.min.js"></script>
+
+    <style>
+        :root {
+            --primary-color: #5c7f9d;    /* สีน้ำเงินเทา สุภาพ */
+            --success-color: #88a096;    /* สีเขียว Sage */
+            --danger-color: #d18d8d;     /* สีแดงตุ่น */
+            --bg-color: #f8f9fa;         /* สีพื้นขาวนวล */
+            --card-bg: #ffffff;
+            --text-main: #2c3e50;
+            --text-sub: #7f8c8d;
+        }
+
+        body {
+            margin: 0;
+            padding: 0;
+            background-color: var(--bg-color);
+            color: var(--text-main);
+            font-family: 'Sarabun', -apple-system, sans-serif;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            min-height: 100vh;
+        }
+
+        #header {
+            width: 100%;
+            padding: 25px 0;
+            background: white;
+            color: var(--primary-color);
+            text-align: center;
+            font-size: 1.25rem;
+            font-weight: 600;
+            letter-spacing: 0.5px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.05);
+            border-bottom: 1px solid #eee;
+        }
+
+        .main-container {
+            width: 90%;
+            max-width: 480px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            margin-top: 30px;
+        }
+
+        #webcam-container {
+            width: 100%;
+            aspect-ratio: 1/1;
+            background: #e9ecef;
+            border: 1px solid #dee2e6;
+            border-radius: 12px;
+            overflow: hidden;
+            position: relative;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            box-shadow: 0 4px 20px rgba(0,0,0,0.03);
+        }
+
+        #webcam-container canvas {
+            width: 100% !important;
+            height: 100% !important;
+            object-fit: cover;
+            transform: scaleX(-1); /* Mirror effect */
+        }
+
+        #result-card {
+            width: 100%;
+            margin-top: 24px;
+            padding: 30px;
+            background: var(--card-bg);
+            border-radius: 12px;
+            text-align: center;
+            box-sizing: border-box;
+            border: 1px solid #eee;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.02);
+        }
+
+        .status-label {
+            font-size: 0.85rem;
+            color: var(--text-sub);
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            margin-bottom: 8px;
+            display: block;
+        }
+
+        .status-badge {
+            font-size: 1.6rem;
+            font-weight: 700;
+            display: block;
+            margin-bottom: 20px;
+            padding: 15px;
+            border-radius: 8px;
+            background: #f8f9fa;
+            transition: all 0.3s ease;
+            color: var(--text-main);
+        }
+
+        #label-container {
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+            margin-top: 10px;
+        }
+
+        .prediction-item {
+            text-align: left;
+        }
+
+        .prediction-info {
+            display: flex;
+            justify-content: space-between;
+            font-size: 0.9rem;
+            margin-bottom: 6px;
+            color: var(--text-main);
+        }
+
+        .prediction-bar-bg {
+            height: 6px;
+            background: #eee;
+            border-radius: 3px;
+            overflow: hidden;
+        }
+
+        .prediction-bar-fill {
+            height: 100%;
+            background: var(--primary-color);
+            width: 0%;
+            transition: width 0.4s ease-out;
+        }
+
+        #start-btn {
+            background-color: var(--primary-color);
+            color: white;
+            border: none;
+            padding: 16px 45px;
+            font-size: 1rem;
+            font-weight: 500;
+            border-radius: 6px;
+            cursor: pointer;
+            margin-top: 20px;
+            transition: background 0.2s;
+        }
+
+        #start-btn:hover {
+            background-color: #4a6a85;
+        }
+
+        .footer-info {
+            font-size: 0.85rem;
+            color: var(--text-sub);
+            margin-top: 40px;
+            text-align: center;
+            border-top: 1px solid #eee;
+            padding-top: 20px;
+            width: 100%;
+        }
+
+        #loading-text {
+            color: var(--text-sub);
+            font-size: 0.9rem;
+            text-align: center;
+            padding: 20px;
+        }
+    </style>
+</head>
+<body>
+
+    <div id="header">Mask Detection System</div>
+    
+    <div class="main-container">
+        <div id="webcam-container">
+             <div id="loading-text">ระบบพร้อมสำหรับการทำงาน<br><small>กรุณากดปุ่มเพื่อเริ่มใช้งานกล้อง</small></div>
+        </div>
+
+        <button type="button" id="start-btn" onclick="init()">เปิดใช้งานกล้อง</button>
+
+        <div id="result-card">
+            <span class="status-label">ผลการวิเคราะห์</span>
+            <span id="main-status" class="status-badge">รอการวิเคราะห์</span>
+            <div id="label-container"></div>
+        </div>
+
+        <div class="footer-info">
+            LAB08: ระบบตรวจจับหน้ากากอนามัย<br>
+            เทคโนโลยีประมวลผลภาพดิจิทัล (Digital Image Processing)
+        </div>
+    </div>
+
+    <script type="text/javascript">
+        const URL = "https://teachablemachine.withgoogle.com/models/iTdAkjqa6d/";
+
+        let model, webcam, labelContainer, maxPredictions;
+        let isStarted = false;
+
+        async function init() {
+            if (isStarted) return;
+            isStarted = true;
+            
+            document.getElementById("start-btn").style.display = "none";
+            document.getElementById("loading-text").innerText = "กำลังดำเนินการโหลดโมเดล...";
+
+            try {
+                const modelURL = URL + "model.json";
+                const metadataURL = URL + "metadata.json";
+
+                model = await tmImage.load(modelURL, metadataURL);
+                maxPredictions = model.getTotalClasses();
+
+                // ตั้งค่าเว็บแคมสำหรับการใช้งานมือถือ
+                const flip = true;
+                webcam = new tmImage.Webcam(400, 400, flip); 
+                
+                await webcam.setup({ facingMode: "user" }); // ขอใช้กล้องหน้า
+                
+                // สำหรับ iOS Safari ต้องมี playsinline
+                if (webcam.webcamElement) {
+                    webcam.webcamElement.setAttribute('playsinline', '');
+                    webcam.webcamElement.setAttribute('muted', '');
+                }
+
+                await webcam.play();
+                window.requestAnimationFrame(loop);
+
+                document.getElementById("loading-text").style.display = "none";
+                document.getElementById("webcam-container").appendChild(webcam.canvas);
+                
+                labelContainer = document.getElementById("label-container");
+                for (let i = 0; i < maxPredictions; i++) {
+                    const item = document.createElement("div");
+                    item.className = "prediction-item";
+                    item.innerHTML = `
+                        <div class="prediction-info">
+                            <span>${model.getClassLabels()[i]}</span>
+                            <span id="percent-${i}">0%</span>
+                        </div>
+                        <div class="prediction-bar-bg"><div id="bar-${i}" class="prediction-bar-fill"></div></div>
+                    `;
+                    labelContainer.appendChild(item);
+                }
+            } catch (e) {
+                console.error(e);
+                document.getElementById("loading-text").innerHTML = "เกิดข้อผิดพลาดในการเข้าถึงกล้อง<br>กรุณาตรวจสอบว่าเว็บไซต์เป็น HTTPS และอนุญาตสิทธิ์กล้อง";
+                isStarted = false;
+                document.getElementById("start-btn").style.display = "block";
+            }
+        }
+
+        async function loop() {
+            webcam.update();
+            await predict();
+            window.requestAnimationFrame(loop);
+        }
+
+        async function predict() {
+            const prediction = await model.predict(webcam.canvas);
+            let topClass = "";
+            let topProb = 0;
+
+            for (let i = 0; i < maxPredictions; i++) {
+                const prob = prediction[i].probability;
+                const percent = (prob * 100).toFixed(0);
+                
+                if (document.getElementById(`bar-${i}`)) {
+                    document.getElementById(`bar-${i}`).style.width = percent + "%";
+                    document.getElementById(`percent-${i}`).innerText = percent + "%";
+                }
+
+                if (prob > topProb) {
+                    topProb = prob;
+                    topClass = prediction[i].className;
+                }
+            }
+
+            const statusBadge = document.getElementById("main-status");
+            statusBadge.innerText = topClass;
+
+            const labelLower = topClass.toLowerCase();
+            if (labelLower.includes("mask") || labelLower.includes("ใส่")) {
+                statusBadge.style.backgroundColor = "var(--success-color)";
+                statusBadge.style.color = "white";
+            } else if (labelLower.includes("no") || labelLower.includes("ไม่")) {
+                statusBadge.style.backgroundColor = "var(--danger-color)";
+                statusBadge.style.color = "white";
+            } else {
+                statusBadge.style.backgroundColor = "#f8f9fa";
+                statusBadge.style.color = "var(--text-main)";
+            }
+        }
+    </script>
+</body>
+</html>
